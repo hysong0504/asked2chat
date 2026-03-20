@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, useNavigate, useParams } from 'react-router-dom';
 import './App.css';
 
+// ✨ [NEW] 방금 발급받은 진짜 백엔드 서버 주소 연결!
+const API_URL = 'https://asked2chat.onrender.com';
+
 // ==========================================
 // 🏠 1. 메인 화면 (내 대시보드)
 // ==========================================
@@ -36,9 +39,9 @@ function Home() {
   }, []);
 
   const fetchData = () => {
-    fetch(`/api/questions/${myUsername}`).then(res => res.json()).then(data => setMyQuestions(Array.isArray(data) ? data : []));
-    fetch(`/api/sent-questions/${myUsername}`).then(res => res.json()).then(data => setSentQuestions(Array.isArray(data) ? data : []));
-    fetch(`/api/users/${myUsername}`).then(res => res.json()).then(data => setMyLetters(data.letters || 0));
+    fetch(`${API_URL}/api/questions/${myUsername}`).then(res => res.json()).then(data => setMyQuestions(Array.isArray(data) ? data : []));
+    fetch(`${API_URL}/api/sent-questions/${myUsername}`).then(res => res.json()).then(data => setSentQuestions(Array.isArray(data) ? data : []));
+    fetch(`${API_URL}/api/users/${myUsername}`).then(res => res.json()).then(data => setMyLetters(data.letters || 0));
   };
 
   useEffect(() => { if (myUsername) fetchData(); }, [myUsername]);
@@ -50,10 +53,10 @@ function Home() {
   };
 
   useEffect(() => {
-    if (!myUsername) return; // ✨ 로그아웃해서 myUsername이 빈칸이 되면 알림 요청을 아예 멈춥니다!
+    if (!myUsername) return; 
     
     const interval = setInterval(() => {
-      fetch(`/api/notifications/${myUsername}`)
+      fetch(`${API_URL}/api/notifications/${myUsername}`)
         .then(res => res.json())
         .then(data => {
           if (data.openedChats && data.openedChats.length > 0) {
@@ -71,33 +74,20 @@ function Home() {
     return () => clearInterval(interval);
   }, [myUsername]);
 
-  const handleCheckUsername = async () => { if (!username) { setMessage("⚠️ 아이디를 입력해주세요."); return; } try { const res = await fetch('/api/check-username', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) }); const data = await res.json(); setIsUsernameAvailable(data.available); setMessage(data.message); } catch (err) { setMessage("❌ 오류"); } };
-  const handleRegister = async (e) => { e.preventDefault(); if (isUsernameAvailable !== true) return setMessage("⚠️ 중복 확인을 해주세요!"); if (password.length < 8) return setMessage("⚠️ 비밀번호는 8자 이상!"); try { const res = await fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await res.json(); if (res.ok) { setMessage(data.message); setIsLoginMode(true); setPassword(''); setIsUsernameAvailable(null); } else setMessage("❌ 실패: " + data.message); } catch (err) { setMessage("❌ 서버 오류"); } };
-  const handleLogin = async (e) => { e.preventDefault(); try { const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await res.json(); if (res.ok) { localStorage.setItem('token', data.token); setIsLoggedIn(true); setMyUsername(JSON.parse(atob(data.token.split('.')[1])).username); setMessage(data.message); } else setMessage("❌ " + data.message); } catch (err) { setMessage("❌ 서버 오류"); } };
+  const handleCheckUsername = async () => { if (!username) { setMessage("⚠️ 아이디를 입력해주세요."); return; } try { const res = await fetch(`${API_URL}/api/check-username`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) }); const data = await res.json(); setIsUsernameAvailable(data.available); setMessage(data.message); } catch (err) { setMessage("❌ 오류"); } };
+  const handleRegister = async (e) => { e.preventDefault(); if (isUsernameAvailable !== true) return setMessage("⚠️ 중복 확인을 해주세요!"); if (password.length < 8) return setMessage("⚠️ 비밀번호는 8자 이상!"); try { const res = await fetch(`${API_URL}/api/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await res.json(); if (res.ok) { setMessage(data.message); setIsLoginMode(true); setPassword(''); setIsUsernameAvailable(null); } else setMessage("❌ 실패: " + data.message); } catch (err) { setMessage("❌ 서버 오류"); } };
+  const handleLogin = async (e) => { e.preventDefault(); try { const res = await fetch(`${API_URL}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await res.json(); if (res.ok) { localStorage.setItem('token', data.token); setIsLoggedIn(true); setMyUsername(JSON.parse(atob(data.token.split('.')[1])).username); setMessage(data.message); } else setMessage("❌ " + data.message); } catch (err) { setMessage("❌ 서버 오류"); } };
   
-  // ✨ [NEW] 완벽한 로그아웃! 내 아이디와 남은 알림 데이터까지 싹 다 날려버립니다.
-  const handleLogout = () => { 
-    localStorage.removeItem('token'); 
-    setIsLoggedIn(false); 
-    setUsername(''); 
-    setPassword(''); 
-    setMyUsername('');    // 👈 유령 알림의 원인 해결!
-    setMyQuestions([]); 
-    setSentQuestions([]); 
-    setMyLetters(0); 
-    setUnreadMap({});     // 👈 배지 초기화
-    setToasts([]);        // 👈 팝업 초기화
-    setMessage("👋 로그아웃 되었습니다."); 
-  };
+  const handleLogout = () => { localStorage.removeItem('token'); setIsLoggedIn(false); setUsername(''); setPassword(''); setMyUsername(''); setMyQuestions([]); setSentQuestions([]); setMyLetters(0); setUnreadMap({}); setToasts([]); setMessage("👋 로그아웃 되었습니다."); };
 
-  const handleSubmitReply = async (questionId) => { try { const response = await fetch(`/api/questions/${questionId}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: replyText }), }); if (response.ok) { setReplyingId(null); setReplyText(''); fetchData(); } } catch (error) { console.log("답장 실패"); } };
-  const handleChargeLetters = async () => { try { const response = await fetch(`/api/users/${myUsername}/charge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 10 }), }); if (response.ok) { fetchData(); alert("결제 완료! 10 레터가 충전되었습니다! 💌"); } } catch (error) { console.log("충전 실패"); } };
-  const handleWatchAd = () => { setIsWatchingAd(true); setTimeout(async () => { try { const response = await fetch(`/api/users/${myUsername}/charge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 1 }), }); if (response.ok) { fetchData(); alert("📺 영상 시청 완료! 1 레터가 지급되었습니다."); } } catch (error) {} setIsWatchingAd(false); }, 3000); };
+  const handleSubmitReply = async (questionId) => { try { const response = await fetch(`${API_URL}/api/questions/${questionId}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: replyText }), }); if (response.ok) { setReplyingId(null); setReplyText(''); fetchData(); } } catch (error) { console.log("답장 실패"); } };
+  const handleChargeLetters = async () => { try { const response = await fetch(`${API_URL}/api/users/${myUsername}/charge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 10 }), }); if (response.ok) { fetchData(); alert("결제 완료! 10 레터가 충전되었습니다! 💌"); } } catch (error) { console.log("충전 실패"); } };
+  const handleWatchAd = () => { setIsWatchingAd(true); setTimeout(async () => { try { const response = await fetch(`${API_URL}/api/users/${myUsername}/charge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 1 }), }); if (response.ok) { fetchData(); alert("📺 영상 시청 완료! 1 레터가 지급되었습니다."); } } catch (error) {} setIsWatchingAd(false); }, 3000); };
   
   const handleOpenChat = async (questionId) => {
     if (window.confirm("💌 레터 1개를 소모하여 이 사람과 비밀 채팅을 시작하시겠습니까?")) {
       try {
-        const response = await fetch(`/api/questions/${questionId}/open-chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: myUsername }) });
+        const response = await fetch(`${API_URL}/api/questions/${questionId}/open-chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: myUsername }) });
         const data = await response.json();
         if (response.ok) { alert(data.message); fetchData(); } else { alert("❌ " + data.message); }
       } catch (error) { console.log("채팅 열기 실패"); }
@@ -251,7 +241,7 @@ function PublicProfile() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch(`/api/public-questions/${username}`).then(res => res.json()).then(data => setPublicQnA(Array.isArray(data) ? data : [])).catch(err => setPublicQnA([]));
+    fetch(`${API_URL}/api/public-questions/${username}`).then(res => res.json()).then(data => setPublicQnA(Array.isArray(data) ? data : [])).catch(err => setPublicQnA([]));
     const token = localStorage.getItem('token');
     if (token) {
       try { const payload = JSON.parse(atob(token.split('.')[1])); setLoggedInUser(payload.username); } catch (e) {}
@@ -262,7 +252,7 @@ function PublicProfile() {
     e.preventDefault();
     const senderName = isAnonymous ? "익명" : loggedInUser;
     try {
-      const response = await fetch(`/api/questions/${username}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: question, sender: senderName, realSender: loggedInUser }), });
+      const response = await fetch(`${API_URL}/api/questions/${username}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: question, sender: senderName, realSender: loggedInUser }), });
       if (response.ok) { setStatus("✅ 질문이 전송되었습니다!"); setQuestion(''); } else { setStatus("❌ 전송 실패"); }
     } catch (error) { setStatus("❌ 오류"); }
   };
@@ -313,7 +303,7 @@ function PublicProfile() {
 }
 
 // ==========================================
-// 💬 3. 실제 1:1 채팅방 화면 
+// 💬 3. 실제 1:1 채팅방 화면
 // ==========================================
 function ChatRoom() {
   const { questionId } = useParams();
@@ -330,11 +320,11 @@ function ChatRoom() {
     if (token) {
       try { const payload = JSON.parse(atob(token.split('.')[1])); setMyUsername(payload.username); } catch (e) {}
     }
-    fetch(`/api/question-detail/${questionId}`).then(res => res.json()).then(data => setQuestionDetail(data));
+    fetch(`${API_URL}/api/question-detail/${questionId}`).then(res => res.json()).then(data => setQuestionDetail(data));
   }, [questionId]);
 
   const fetchChats = () => {
-    fetch(`/api/chat/${questionId}?username=${myUsername}`)
+    fetch(`${API_URL}/api/chat/${questionId}?username=${myUsername}`)
       .then(res => res.json())
       .then(data => setChats(Array.isArray(data) ? data : []))
       .catch(err => setChats([]));
@@ -356,7 +346,7 @@ function ChatRoom() {
     const chatReceiver = (myUsername === questionDetail?.receiver) ? questionDetail?.realSender : questionDetail?.receiver;
 
     try {
-      const response = await fetch(`/api/chat/${questionId}`, {
+      const response = await fetch(`${API_URL}/api/chat/${questionId}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sender: myUsername, receiver: chatReceiver, content: newChat })
       });
